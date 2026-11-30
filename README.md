@@ -9,7 +9,9 @@
 
 OCSub2WB 是一个 Windows 本机转发桥。WorkBuddy 把自定义模型请求发到本机，OCSub2WB 再把请求发给 OpenCode Go。配置完成后，你可以继续在 WorkBuddy 里选模型、发消息和使用工具。
 
-OpenCode Go 的对话请求需要携带它能识别的稳定会话标识，供上游优化会话路由和复用提示词缓存。OCSub2WB 优先沿用请求里的 `x-opencode-session`。默认模式下，缺少这个头时，转发桥会尝试用请求里第一条有文本的用户消息生成标识。推导不到时使用预设值，并把标识作为 `x-opencode-session` 发给 OpenCode Go。 [OpenCode 会话标识说明](https://opencode.ai/docs/console/harnesses#sessions)
+OpenCode Go 的对话请求需要携带稳定的会话标识，供上游优化会话路由和复用提示词缓存。OCSub2WB 优先沿用请求里的 `x-opencode-session`。在默认的自动模式下，如果缺少这个头，转发桥会尝试识别请求中的 WorkBuddy 会话 ID，并由它生成发给 OpenCode Go 的标识。同一 WorkBuddy 会话裁剪历史后仍使用同一个标识。不同会话即使都以「你好」开场，也各有自己的标识。[OpenCode 会话标识说明](https://opencode.ai/docs/console/harnesses#sessions)
+
+识别不到 WorkBuddy 会话 ID 时，转发桥沿用原有的兼容方式，用请求里第一条有文本的用户消息生成标识。没有可用的用户文本时，则使用预设值。
 
 面板还能批量导入和更新聊天模型，写入模型 ID、上下文与输出上限、工具调用及思考设置，并保留你自行添加的其他模型。你也可以查看订阅用量、探测免费模型、查看近期转发记录，以及为 OpenCode Go 单独设置上游 HTTP 代理。
 
@@ -17,9 +19,9 @@ OpenCode Go 的对话请求需要携带它能识别的稳定会话标识，供�
 
 准备 Windows x64、已安装并登录的 WorkBuddy，以及自己的 OpenCode Go API Key。面板可以使用 WorkBuddy 自带的 Python。[OpenCode Go 订阅与 Key](https://opencode.ai/docs/console/go/#how-it-works)
 
-**实测范围**　已用 WorkBuddy 5.11.3 和 Go 基础档验证转发。Go Plus 和 Go Teams 与基础档共用推理和用量接口，按公开接口判断可沿用相同的接入方式，这两个套餐尚未实测。使用 Go Teams 时，请填在团队工作区创建的成员个人 API Key。 [OpenCode Go 套餐与用量接口](https://opencode.ai/docs/console/go/#usage)
+**实测范围**　已用 WorkBuddy 5.11.3 和 Go 基础档验证转发与会话标识。Go Plus 和 Go Teams 与基础档共用推理和用量接口，按公开接口判断可沿用相同的接入方式，这两个套餐尚未实测。使用 Go Teams 时，请填在团队工作区创建的成员个人 API Key。 [OpenCode Go 套餐与用量接口](https://opencode.ai/docs/console/go/#usage)
 
-1. 在 GitHub 发布页的 **Assets** 中下载 `OCSub2WB-v2.2.1-win64.zip`，完整解压到可写目录。[v2.2.1 发布页](https://github.com/869Nitro/OCSub2WB/releases/tag/v2.2.1)
+1. 在 GitHub 发布页的 **Assets** 中下载 `OCSub2WB-v2.2.2-win64.zip`，完整解压到可写目录。[v2.2.2 发布页](https://github.com/869Nitro/OCSub2WB/releases/tag/v2.2.2)
 2. 打开 WorkBuddy，再运行 `OCSub2WB.exe`。让 EXE 和包内的两个 `.py` 文件保持在同一目录。
 3. 需要本机 HTTP 代理时，先设置上游代理并点 **应用**。把 OpenCode Go Key 粘贴到 **API Key** 输入框，点 **保存**，选择 **保存并启动转发桥，刷新模型列表**。只准备配置时可选 **仅保存 API Key**。[上游代理说明](https://github.com/869Nitro/OCSub2WB/blob/main/docs/usage.md#上游代理)
 4. 点 **一键配置**，在 WorkBuddy 的 **设置 → 模型** 中选择导入的 OpenCode 模型，发一条消息。成功完成的模型请求会出现在面板右上方。
@@ -64,7 +66,7 @@ WorkBuddy 的「工具内容注入防护」会检查工具返回的内容。启�
 
 升级、上游代理、备份恢复、配置文件和源码构建的详细步骤见[使用手册](https://github.com/869Nitro/OCSub2WB/blob/main/docs/usage.md)。
 
-## 如果 WorkBuddy 官方支持会话标识，还需要 OCSub2WB 吗？
+## 如果 WorkBuddy 可以直连 OpenCode Go，还需要 OCSub2WB 吗？
 
 如果将来 WorkBuddy 的自定义模型请求能提供 OpenCode Go 认可的稳定会话标识，而且你用自己的 API Key 和接口地址实测直连成功，只用一两个常用模型时，建议优先在 WorkBuddy 的自定义模型设置中配置 OpenCode Go 上游，而不是继续依赖此本机转发桥。 [OpenCode 直连接入说明](https://opencode.ai/docs/console/harnesses)
 

@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import contextlib
 from concurrent.futures import ThreadPoolExecutor
+import hashlib
 import http.client
 import importlib
 import importlib.util
@@ -445,6 +446,59 @@ class RelayDataPathTest(_RelayTestBase):
         self.assertEqual(sessions[0], sessions[1])
         self.assertNotEqual(sessions[0], sessions[2])
         self.assertEqual(sessions[3], "ses_explicit_client")
+
+    def test_workbuddy_session_survives_history_truncation_and_separates_chats(self):
+        upstream = self._start_upstream()
+        self._serve(upstream)
+        first = "3b90d5f6-1fe6-4596-aa22-123456789abc"
+        second = "76238f88-44ef-46ca-8b42-123456789abc"
+        for index, (conversation, text) in enumerate(
+            ((first, "hello"), (first.upper(), "follow up after compaction"),
+             (second, "hello")), start=1
+        ):
+            request_id = f"{index:032x}"
+            status, _, _ = self._post_chat(
+                {"model": MODEL, "messages": [{"role": "user", "content": text}]},
+                {"X-Conversation-ID": conversation, "X-Request-ID": request_id,
+                 "X-Conversation-Message-ID": request_id},
+            )
+            self.assertEqual(status, 200)
+
+        sessions = [call["headers"]["x-opencode-session"] for call in upstream.requests]
+        expected = "ses_" + hashlib.sha256(f"workbuddy:{first}".encode("ascii")).hexdigest()[:32]
+        self.assertEqual(sessions[:2], [expected, expected])
+        self.assertNotEqual(sessions[2], expected)
+
+    def test_workbuddy_session_keeps_explicit_fixed_and_legacy_fallbacks(self):
+        upstream = self._start_upstream()
+        self._serve(upstream)
+        payload = {"model": MODEL, "messages": [{"role": "user", "content": "hello"}]}
+        workbuddy = {
+            "X-Conversation-ID": "3b90d5f6-1fe6-4596-aa22-123456789abc",
+            "X-Request-ID": "1" * 32,
+            "X-Conversation-Message-ID": "1" * 32,
+        }
+        fallbacks = (
+            {},
+            {"X-Conversation-ID": workbuddy["X-Conversation-ID"]},
+            {**workbuddy, "X-Conversation-Message-ID": "2" * 32},
+            {**workbuddy, "X-Conversation-ID": "invalid"},
+            {**workbuddy, "x-conversation-id": "76238f88-44ef-46ca-8b42-123456789abc"},
+        )
+        for headers in fallbacks:
+            self.assertEqual(self._post_chat(payload, headers)[0], 200)
+        self.assertEqual(self._post_chat({"model": MODEL, "messages": []})[0], 200)
+
+        self.proxy.Config.session_mode = "fixed"
+        self.assertEqual(self._post_chat(payload, workbuddy)[0], 200)
+        self.assertEqual(self._post_chat(
+            payload, {**workbuddy, "X-OpenCode-Session": "ses_explicit_client"}
+        )[0], 200)
+
+        sessions = [call["headers"]["x-opencode-session"] for call in upstream.requests]
+        legacy = "ses_" + hashlib.sha256(b"hello").hexdigest()[:32]
+        fixed = self.proxy.Config.fixed_session
+        self.assertEqual(sessions, [legacy] * len(fallbacks) + [fixed, fixed, "ses_explicit_client"])
 
     def test_sse_tool_call_fragments_and_done_are_passed_through(self):
         upstream = self._start_upstream(modes=["sse"])

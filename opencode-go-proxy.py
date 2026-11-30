@@ -32,6 +32,7 @@ import hashlib
 import http.client
 import json
 import os
+import re
 import secrets
 import socket
 import ssl
@@ -40,6 +41,7 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit, parse_qs
+from uuid import UUID
 
 import ocgo_common as oc
 
@@ -601,7 +603,6 @@ class RelayHandler(BaseHTTPRequestHandler):
         model = payload.get("model") if payload else None
         if not isinstance(model, str):
             model = None
-        session = self._session_for(body, payload)
         is_chat = any(part in upstream_path for part in
                       ("/chat/completions", "/messages", "/responses"))
         proxy, route = self._route(model) if is_chat else (None, "direct")
@@ -624,8 +625,10 @@ class RelayHandler(BaseHTTPRequestHandler):
                 return
 
         endpoint = upstream_path.rstrip("/")
-        measure = (method == "POST" and
-                   endpoint.endswith(("/chat/completions", "/messages", "/responses")) and
+        model_request = (method == "POST" and
+                         endpoint.endswith(("/chat/completions", "/messages", "/responses")))
+        session = self._session_for(body, payload, model_request=model_request)
+        measure = (model_request and
                    model is not None and 0 < len(model) <= 256 and
                    model.isprintable() and not any(char.isspace() for char in model) and
                    self.headers.get("x-ocgo-selftest") != "1")
@@ -780,14 +783,36 @@ class RelayHandler(BaseHTTPRequestHandler):
             return b""
         return self.rfile.read(n)
 
-    def _session_for(self, body: bytes, payload: dict | None = None) -> str:
+    def _session_for(self, body: bytes, payload: dict | None = None, *,
+                     model_request: bool = False) -> str:
         provided = (self.headers.get("x-opencode-session") or "").strip()
         if provided:
             return provided
         if Config.session_mode == "fixed":
             return Config.fixed_session
-        derived = derive_session(body, payload)
-        return derived or Config.fixed_session
+        workbuddy = self._workbuddy_session() if model_request else None
+        return workbuddy or derive_session(body, payload) or Config.fixed_session
+
+    def _workbuddy_session(self) -> str | None:
+        # WorkBuddy 5.11.3 puts the per-call ID in both of these headers.
+        # A conversation header by itself can come from another client.
+        request_ids = self.headers.get_all("x-request-id", [])
+        if (len(request_ids) != 1 or
+                request_ids != self.headers.get_all("x-conversation-message-id", []) or
+                not re.fullmatch(r"[0-9a-fA-F]{32}", request_ids[0])):
+            return None
+        conversation_ids = self.headers.get_all("x-conversation-id", [])
+        if len(conversation_ids) != 1:
+            return None
+        value = conversation_ids[0].strip().lower()
+        try:
+            conversation = UUID(value)
+        except ValueError:
+            return None
+        if str(conversation) != value or not conversation.int:
+            return None
+        digest = hashlib.sha256(f"workbuddy:{conversation}".encode("ascii")).hexdigest()
+        return "ses_" + digest[:32]
 
     def _upstream_headers(self, session: str) -> dict:
         # Header names are case-insensitive on the wire, but Python dicts are not.

@@ -1,19 +1,21 @@
 # OCSub2WB 使用手册
 
-本手册对应 **v2.2.1**。首次安装可按仓库首页的[快速开始](../README.md#快速开始)操作，完整面板见[实际运行截图](../README.md#运行界面)。
+本手册对应 **v2.2.2**。首次安装可按仓库首页的[快速开始](../README.md#快速开始)操作，完整面板见[实际运行截图](../README.md#运行界面)。
 
 ## 下载、升级与恢复
 
-从发布页下载 Windows x64 便携 ZIP，完整解压到有写入权限的目录，再运行 `OCSub2WB.exe`。两个 Python 脚本应与 EXE 放在一起。包内的脚本使用 Python 标准库，面板会优先查找 WorkBuddy 自带的 `pythonw.exe`，再查找系统 `PATH` 上的版本。[下载 v2.2.1](https://github.com/869Nitro/OCSub2WB/releases/tag/v2.2.1)
+从发布页下载 Windows x64 便携 ZIP，完整解压到有写入权限的目录，再运行 `OCSub2WB.exe`。两个 Python 脚本应与 EXE 放在一起。包内的脚本使用 Python 标准库，面板会优先查找 WorkBuddy 自带的 `pythonw.exe`，再查找系统 `PATH` 上的版本。[下载 v2.2.2](https://github.com/869Nitro/OCSub2WB/releases/tag/v2.2.2)
 
 升级时，先在旧面板点 **退出** 并确认停止转发桥。把新包解压到新目录，再把旧便携目录中的 `.env` 复制过去以沿用 Key、上游代理和模型名称前缀。随后从新目录启动面板和转发桥，点一次 **一键配置**。
+
+从旧版升级时，正在进行的对话首次被识别为 WorkBuddy 会话后会启用基于该会话 ID 的标识。OpenCode Go 的提示词缓存可能需要重新积累。
 
 系统还原或迁移到新的 Windows 环境后，重新安装并登录 WorkBuddy。手头没有原来的 `.env` 时，在面板重新保存 Key 和代理配置。可从保存 Key 的对话框启动转发桥，等模型列表加载后再执行 **一键配置**。如要保留旧的模型配置备份，也可以保留旧目录的 `cache/backup/`。
 
 发布页上的 `.sha256` 文件记录 ZIP 的校验值。可以用 PowerShell 对下载的 ZIP 计算 SHA-256，并与校验文件的第一列比较。
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\OCSub2WB-v2.2.1-win64.zip
+Get-FileHash -Algorithm SHA256 .\OCSub2WB-v2.2.2-win64.zip
 ```
 
 ## 启停和窗口
